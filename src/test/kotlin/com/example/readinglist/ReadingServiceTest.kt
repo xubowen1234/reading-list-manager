@@ -56,6 +56,25 @@ class ReadingServiceTest {
         assertEquals(1, service.search("history").size)
     }
 
+
+    @Test
+    fun `list filters by category through the index`() {
+        val service = service()
+        service.add("Book D", "Author D", "history", "")
+        service.add("Book E", "Author E", "tech", "")
+        val history = service.list(null, "history")
+        assertEquals(1, history.size)
+        assertEquals("Book D", history.first().title)
+    }
+
+    @Test
+    fun `removed item leaves its category index`() {
+        val service = service()
+        val item = service.add("Book F", "Author F", "tech", "")
+        service.remove(item.id)
+        assertTrue(service.list(null, "tech").isEmpty())
+    }
+
     @Test
     fun `remove returns false for missing id`() {
         assertFalse(service().remove(99))

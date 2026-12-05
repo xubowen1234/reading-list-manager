@@ -17,9 +17,14 @@ class ReadingService(private val repository: JsonReadingRepository) {
     }
 
     fun list(statusLabel: String?, category: String?): List<ReadingItem> {
-        return repository.all().filter { item ->
-            (statusLabel == null || item.status.label.equals(statusLabel, ignoreCase = true)) &&
-                (category == null || item.category.equals(category, ignoreCase = true))
+        val base = if (category == null) {
+            repository.all()
+        } else {
+            val ids = repository.categoryIds(category)
+            repository.all().filter { it.id in ids }
+        }
+        return base.filter { item ->
+            statusLabel == null || item.status.label.equals(statusLabel, ignoreCase = true)
         }
     }
 

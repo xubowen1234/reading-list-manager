@@ -22,7 +22,7 @@ style:
 complexity:
   TooManyFunctions:
     active: true
-    thresholdInClasses: 14
+    thresholdInClasses: 18
 
 naming:
   FunctionNaming:

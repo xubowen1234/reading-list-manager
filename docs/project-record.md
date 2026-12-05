@@ -14,7 +14,7 @@ Domain model, CLI commands and JSON persistence implemented. The repository keep
 
 ## Week 5
 
-JUnit 5 tests, JaCoCo coverage report task and detekt static analysis added. Findings are triaged against the default rule set; relaxed thresholds are recorded in the README rather than hidden behind broad suppression.
+JUnit 5 tests, JaCoCo coverage report task and detekt static analysis added. A category index keeps filtered listings cheap, and tests cover category filtering plus index consistency after removal. Findings are triaged against the default rule set; relaxed thresholds are recorded in the README rather than hidden behind broad suppression.
 
 ## Week 6
 

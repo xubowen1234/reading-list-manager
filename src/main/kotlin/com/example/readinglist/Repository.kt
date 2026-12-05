@@ -6,6 +6,7 @@ import java.nio.file.Path
 
 class JsonReadingRepository(private val file: Path) {
     private val items = mutableMapOf<Int, ReadingItem>()
+    private val byCategory = mutableMapOf<String, MutableSet<Int>>()
     private var nextId = 1
 
     init {
@@ -16,22 +17,32 @@ class JsonReadingRepository(private val file: Path) {
 
     fun byId(id: Int): ReadingItem? = items[id]
 
+    fun categoryIds(category: String): Set<Int> =
+        byCategory[category.trim().lowercase()] ?: emptySet()
+
     fun add(item: ReadingItem): ReadingItem {
         val stored = item.copy(id = nextId++)
         items[stored.id] = stored
+        index(stored)
         persist()
         return stored
     }
 
     fun replace(item: ReadingItem) {
+        items[item.id]?.let { deindex(it) }
         items[item.id] = item
+        index(item)
         persist()
     }
 
     fun remove(id: Int): Boolean {
-        val removed = items.remove(id) != null
-        if (removed) persist()
-        return removed
+        val removed = items.remove(id)
+        if (removed != null) {
+            deindex(removed)
+            persist()
+            return true
+        }
+        return false
     }
 
     private fun restore() {
@@ -41,6 +52,7 @@ class JsonReadingRepository(private val file: Path) {
             if (raw.isEmpty()) return
             val parsed = parse(raw)
             items.putAll(parsed)
+            parsed.values.forEach { index(it) }
             nextId = (items.keys.maxOrNull() ?: 0) + 1
         }.getOrElse {
             throw RepositoryException("Could not read the saved list", it)
@@ -54,6 +66,16 @@ class JsonReadingRepository(private val file: Path) {
         } catch (e: IOException) {
             throw RepositoryException("Could not save the reading list", e)
         }
+    }
+
+    private fun index(item: ReadingItem) {
+        val key = item.category.trim().lowercase()
+        byCategory.getOrPut(key) { mutableSetOf() }.add(item.id)
+    }
+
+    private fun deindex(item: ReadingItem) {
+        val key = item.category.trim().lowercase()
+        byCategory[key]?.remove(item.id)
     }
 
     private fun serialize(list: List<ReadingItem>): String {
