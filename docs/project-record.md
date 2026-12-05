@@ -1,6 +1,6 @@
 # Project record
 
-This record is kept alongside the commit history. Each entry notes the decision, the reason behind it, and the current state of the relevant toolchain piece.
+This record is kept alongside the commit history. Each entry notes the decision, the reason behind it, and the current state of the relevant toolchain piece. Assignment 1 is an individual piece of work, so there are no team meetings or task allocation between members to record; the decisions below are those taken through the module sessions and independent learning time.
 
 ## Week 2
 
