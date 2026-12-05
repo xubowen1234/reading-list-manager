@@ -1,0 +1,31 @@
+# Detekt configuration for the reading-list manager.
+# The default rule set is the starting point. Rules that do not add value for
+# a small CLI are relaxed below; each relaxation is recorded in README.md.
+build:
+  maxIssues: 0
+  excludeCorrectable: false
+
+config:
+  validation: true
+
+style:
+  ReturnCount:
+    active: true
+    max: 4
+  MaxLineLength:
+    active: false
+  MagicNumber:
+    active: false
+  WildcardImport:
+    active: true
+
+complexity:
+  TooManyFunctions:
+    active: true
+    thresholdInClasses: 14
+
+naming:
+  FunctionNaming:
+    functionPattern: '[a-z][a-zA-Z0-9]*'
+  VariableNaming:
+    variablePattern: '[a-z][a-zA-Z0-9]*'

@@ -3,7 +3,7 @@ build/
 *.iml
 .idea/
 local.properties
-data/reading-list.json
+data/
 .DS_Store
-
 .kotlin/
+*.class

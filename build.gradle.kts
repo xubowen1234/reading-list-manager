@@ -1,6 +1,7 @@
 plugins {
     kotlin("jvm") version "2.0.21"
     id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
     jacoco
 }
 
@@ -31,6 +32,25 @@ tasks.jacocoTestReport {
     dependsOn(tasks.test)
     reports.xml.required.set(true)
     reports.html.required.set(true)
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    config.setFrom("$rootDir/config/detekt/detekt.yml")
+    baseline = file("config/detekt/baseline.xml")
+}
+
+tasks.check {
+    dependsOn(tasks.detekt)
+}
+
+tasks.detekt {
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        txt.required.set(true)
+    }
 }
 
 tasks.jar {
