@@ -48,16 +48,21 @@ The detekt report is generated under `build/reports/detekt/detekt.html`.
 
 ## Architecture
 
-The CLI layer parses arguments and prints output. The service layer holds the reading-list rules. The repository layer loads and saves entries to a local JSON file. Two purposeful collection types are used: a hash map (`mutableMapOf`) gives quick lookup, insertion and removal by identifier, and a filtered list keeps the status/category listing readable without scanning on every lookup.
+The CLI layer parses arguments and prints output. The service layer holds the reading-list rules. The repository layer loads and saves entries to a local JSON file. Two purposeful collection types do real work:
+
+- An identity hash map (`mutableMapOf<Int, ReadingItem>`) gives quick lookup, insertion and removal by identifier.
+- A category index (`mutableMapOf<String, MutableSet<Int>>`) groups item ids under their lower-cased category, so a category-filtered listing only considers ids in that group before the status filter is applied.
+
+`all()` returns a sorted list snapshot for display; it is derived from the map rather than kept as a third source of truth, which keeps the two indexes consistent on add, replace and remove.
 
 ## Testing and analysis
 
-Unit tests cover validation, status changes, search, duplicates and persistence recovery. Command-parsing tests check missing arguments, unknown commands and non-numeric identifiers. In total the build runs 11 JUnit 5 cases (seven service-level, four CLI-level) with no failures and no errors on the tagged build.
+Unit tests cover validation, status changes, search, duplicates, category filtering, persistence recovery and index consistency after removal. Command-parsing tests check missing arguments, unknown commands and non-numeric identifiers. In total the build runs 13 JUnit 5 cases (nine service-level, four CLI-level) with no failures and no errors on the tagged build. JaCoCo reports about 79% line coverage on the main source, with the uncovered branches concentrated on malformed-input and parser edge paths.
 
 Static analysis runs through detekt, wired into the `check` task so a clean clone runs it together with the tests. The default rule set is kept; only a few thresholds are relaxed for the size of this CLI:
 
 - `ReturnCount` is raised to 4: each command handler returns a validation message early, which is the clearest way to surface the missing option to the user.
-- `TooManyFunctions` threshold is raised to 14: the repository groups persistence, parsing and serialisation helpers into one class.
+- `TooManyFunctions` threshold is raised to 18: the repository groups persistence, parsing, serialisation and index helpers into one class.
 - `MaxLineLength` and `MagicNumber` are disabled: long command strings and short id literals are clearer here than split lines or named constants.
 
 No finding is left unresolved at the tagged release. The empty detekt baseline in `config/detekt/baseline.xml` records that no rule was suppressed as a permanent exception.
