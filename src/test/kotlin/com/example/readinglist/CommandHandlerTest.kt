@@ -1,5 +1,6 @@
 package com.example.readinglist
 
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -29,5 +30,26 @@ class CommandHandlerTest {
     @Test
     fun `invalid numeric id is rejected`() {
         assertTrue(handler().run(listOf("mark", "--id", "abc", "--status", "read")).contains("number"))
+    }
+
+    @Test
+    fun `unknown option is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            handler().run(listOf("add", "--name", "Book"))
+        }
+    }
+
+    @Test
+    fun `missing option value is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            handler().run(listOf("add", "--title", "--author", "Someone"))
+        }
+    }
+
+    @Test
+    fun `duplicate option is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            handler().run(listOf("search", "--keyword", "one", "--keyword", "two"))
+        }
     }
 }

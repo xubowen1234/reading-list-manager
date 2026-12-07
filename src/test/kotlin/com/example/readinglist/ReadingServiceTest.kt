@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 class ReadingServiceTest {
@@ -87,5 +88,67 @@ class ReadingServiceTest {
         first.add("Saved Book", "Saved Author", "memoir", "")
         val restored = ReadingService(JsonReadingRepository(file))
         assertTrue(restored.list(null, null).any { it.title == "Saved Book" })
+    }
+
+    @Test
+    fun `blank title and author are rejected`() {
+        val service = service()
+        assertThrows(IllegalArgumentException::class.java) {
+            service.add("  ", "Author", "", "")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            service.add("Title", "\t", "", "")
+        }
+    }
+
+    @Test
+    fun `blank search keyword is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            service().search("  ")
+        }
+    }
+
+    @Test
+    fun `invalid list status is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            service().list("finished", null)
+        }
+    }
+
+    @Test
+    fun `special characters survive save and restore`() {
+        val file = tempDir.resolve("list.json")
+        val first = ReadingService(JsonReadingRepository(file))
+        val original = first.add(
+            "A,B: {C}",
+            "D \"E\" \\ F",
+            "history,science",
+            "first line\nsecond, line",
+        )
+
+        val restored = ReadingService(JsonReadingRepository(file)).list(null, null).single()
+
+        assertEquals(original, restored)
+    }
+
+    @Test
+    fun `malformed saved json raises repository error`() {
+        val file = tempDir.resolve("list.json")
+        Files.writeString(file, "not valid json")
+        assertThrows(RepositoryException::class.java) {
+            JsonReadingRepository(file)
+        }
+    }
+
+    @Test
+    fun `next id remains unique after restore`() {
+        val file = tempDir.resolve("list.json")
+        val first = ReadingService(JsonReadingRepository(file))
+        first.add("First", "Author", "", "")
+        val restored = ReadingService(JsonReadingRepository(file))
+
+        val added = restored.add("Second", "Author", "", "")
+
+        assertEquals(2, added.id)
     }
 }

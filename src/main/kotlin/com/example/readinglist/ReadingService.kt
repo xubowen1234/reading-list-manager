@@ -17,12 +17,10 @@ class ReadingService(private val repository: JsonReadingRepository) {
     }
 
     fun list(statusLabel: String?, category: String?): List<ReadingItem> {
-        val base = if (category == null) {
-            repository.all()
-        } else {
-            val ids = repository.categoryIds(category)
-            repository.all().filter { it.id in ids }
+        require(statusLabel == null || ReadingStatus.fromLabel(statusLabel) != null) {
+            "Status must be to-read, reading or read"
         }
+        val base = if (category == null) repository.all() else repository.byCategory(category)
         return base.filter { item ->
             statusLabel == null || item.status.label.equals(statusLabel, ignoreCase = true)
         }

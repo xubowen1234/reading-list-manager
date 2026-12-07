@@ -1,10 +1,14 @@
 package com.example.readinglist
 
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 class JsonReadingRepository(private val file: Path) {
+    private val json = Json { prettyPrint = true }
     private val items = mutableMapOf<Int, ReadingItem>()
     private val byCategory = mutableMapOf<String, MutableSet<Int>>()
     private var nextId = 1
@@ -17,52 +21,59 @@ class JsonReadingRepository(private val file: Path) {
 
     fun byId(id: Int): ReadingItem? = items[id]
 
-    fun categoryIds(category: String): Set<Int> =
-        byCategory[category.trim().lowercase()] ?: emptySet()
+    fun byCategory(category: String): List<ReadingItem> {
+        val ids = byCategory[category.trim().lowercase()].orEmpty()
+        return ids.mapNotNull(items::get).sortedBy { it.id }
+    }
 
     fun add(item: ReadingItem): ReadingItem {
-        val stored = item.copy(id = nextId++)
+        val stored = item.copy(id = nextId)
+        persist(items.values + stored)
         items[stored.id] = stored
         index(stored)
-        persist()
+        nextId++
         return stored
     }
 
     fun replace(item: ReadingItem) {
-        items[item.id]?.let { deindex(it) }
+        val previous = items[item.id] ?: throw NoSuchElementException("Item ${item.id} was not found")
+        persist(items.values.filterNot { it.id == item.id } + item)
+        deindex(previous)
         items[item.id] = item
         index(item)
-        persist()
     }
 
     fun remove(id: Int): Boolean {
-        val removed = items.remove(id)
-        if (removed != null) {
-            deindex(removed)
-            persist()
-            return true
-        }
-        return false
+        val removed = items[id] ?: return false
+        persist(items.values.filterNot { it.id == id })
+        items.remove(id)
+        deindex(removed)
+        return true
     }
 
     private fun restore() {
         if (!Files.exists(file)) return
         runCatching {
-            val raw = Files.readString(file).trim()
-            if (raw.isEmpty()) return
-            val parsed = parse(raw)
-            items.putAll(parsed)
-            parsed.values.forEach { index(it) }
+            val raw = Files.readString(file)
+            if (raw.isBlank()) return
+            val restored = json.decodeFromString<List<ReadingItem>>(raw)
+            require(restored.all { it.id > 0 }) { "Saved ids must be positive" }
+            require(restored.map { it.id }.distinct().size == restored.size) { "Saved ids must be unique" }
+            items.putAll(restored.associateBy { it.id })
+            restored.forEach { index(it) }
             nextId = (items.keys.maxOrNull() ?: 0) + 1
         }.getOrElse {
             throw RepositoryException("Could not read the saved list", it)
         }
     }
 
-    private fun persist() {
+    private fun persist(snapshot: List<ReadingItem>) {
+        val temporaryFile = file.resolveSibling("${file.fileName}.tmp")
         try {
             Files.createDirectories(file.parent)
-            Files.writeString(file, serialize(items.values.toList()))
+            val contents = json.encodeToString(snapshot.sortedBy { it.id })
+            Files.writeString(temporaryFile, contents)
+            Files.move(temporaryFile, file, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
             throw RepositoryException("Could not save the reading list", e)
         }
@@ -70,75 +81,16 @@ class JsonReadingRepository(private val file: Path) {
 
     private fun index(item: ReadingItem) {
         val key = item.category.trim().lowercase()
-        byCategory.getOrPut(key) { mutableSetOf() }.add(item.id)
+        if (key.isNotEmpty()) {
+            byCategory.getOrPut(key) { mutableSetOf() }.add(item.id)
+        }
     }
 
     private fun deindex(item: ReadingItem) {
         val key = item.category.trim().lowercase()
-        byCategory[key]?.remove(item.id)
-    }
-
-    private fun serialize(list: List<ReadingItem>): String {
-        val lines = list.map { item ->
-            """{"id":${item.id},"title":${json(item.title)},"author":${json(item.author)},"status":"${item.status.label}","category":${json(item.category)},"notes":${json(item.notes)}}"""
-        }
-        return "[${lines.joinToString(",")}]"
-    }
-
-    private fun parse(raw: String): Map<Int, ReadingItem> {
-        val cleaned = raw.removePrefix("[").removeSuffix("]")
-        if (cleaned.isBlank()) return emptyMap()
-        val objects = splitObjects(cleaned)
-        return objects.map { part ->
-            val map = readFields(part)
-            val status = ReadingStatus.fromLabel(map.getValue("status"))
-                ?: error("Unknown status ${map["status"]}")
-            ReadingItem(
-                id = map.getValue("id").toInt(),
-                title = map.getValue("title"),
-                author = map.getValue("author"),
-                status = status,
-                category = map.getValue("category"),
-                notes = map.getValue("notes"),
-            )
-        }.associateBy { it.id }
-    }
-
-    private fun splitObjects(cleaned: String): List<String> {
-        val result = mutableListOf<String>()
-        var depth = 0
-        var start = 0
-        cleaned.forEachIndexed { index, ch ->
-            when (ch) {
-                '{' -> {
-                    if (depth == 0) start = index
-                    depth++
-                }
-                '}' -> {
-                    depth--
-                    if (depth == 0) result.add(cleaned.substring(start, index + 1))
-                }
-            }
-        }
-        return result
-    }
-
-    private fun readFields(text: String): Map<String, String> {
-        val fields = mutableMapOf<String, String>()
-        val pairs = text.trim().removeSurrounding("{", "}").split(",")
-        for (pair in pairs) {
-            val keyValue = pair.split(":", limit = 2)
-            if (keyValue.size != 2) continue
-            val key = keyValue[0].trim().removeSurrounding("\"")
-            val value = keyValue[1].trim().removeSurrounding("\"")
-            fields[key] = value
-        }
-        return fields
-    }
-
-    private fun json(value: String): String {
-        val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
-        return "\"$escaped\""
+        val ids = byCategory[key] ?: return
+        ids.remove(item.id)
+        if (ids.isEmpty()) byCategory.remove(key)
     }
 }
 

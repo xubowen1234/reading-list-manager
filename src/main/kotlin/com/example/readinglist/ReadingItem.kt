@@ -1,10 +1,13 @@
 package com.example.readinglist
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class ReadingItem(
     val id: Int,
     val title: String,
     val author: String,
-    var status: ReadingStatus,
+    val status: ReadingStatus,
     val category: String,
-    var notes: String,
+    val notes: String,
 )
