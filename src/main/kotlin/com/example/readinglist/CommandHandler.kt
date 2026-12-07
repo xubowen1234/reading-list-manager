@@ -57,10 +57,12 @@ class CommandHandler(private val service: ReadingService) {
         var index = 0
         while (index < args.size) {
             val option = args[index]
-            if (option !in expected) index++ else {
-                result[option] = args.getOrNull(index + 1).orEmpty()
-                index += 2
-            }
+            require(option in expected) { "Unknown option: $option" }
+            require(option !in result) { "Duplicate option: $option" }
+            val value = args.getOrNull(index + 1)
+            require(value != null && !value.startsWith("--")) { "Missing value for $option" }
+            result[option] = value
+            index += 2
         }
         return result
     }
